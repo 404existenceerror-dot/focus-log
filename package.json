@@ -1,0 +1,38 @@
+{
+  "name": "focus-log",
+  "productName": "Focus log",
+  "version": "1.0.0",
+  "description": "Track hours on study, gym, classes and sleep, with a to-do list and a GitHub-style activity grid.",
+  "main": "main.js",
+  "author": "Focus log",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.focuslog.app",
+    "productName": "Focus log",
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "app/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Focus log"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
