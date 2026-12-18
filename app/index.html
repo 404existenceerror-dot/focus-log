@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focus log</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f4eee9);--acc:#ff4a1c;--mut:light-dark(#666,#a89d96);--line:light-dark(#e4e4e4,#2c221e);--c0:light-dark(#ededed,#241b17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+h1,h2,.big,#clock,#mclock{font-family:"Sofia Sans Condensed",Impact,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h2{font-size:clamp(26px,4vw,36px);margin-bottom:14px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+.hero{background:var(--acc);color:#120d0b;padding:22px 0 30px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:28px}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sync{font-size:13px;opacity:.8}
+.ghost{font:600 14px "Instrument Sans",sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:2px solid #120d0b;background:transparent;color:#120d0b;cursor:pointer}
+.ghost:hover{background:#120d0b;color:#fff}
+#clock{font-size:clamp(76px,17vw,190px);letter-spacing:-1px;margin-top:14px;font-variant-numeric:tabular-nums}
+.nowlbl{font-size:18px;font-weight:600;margin:4px 0 16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:2px solid #120d0b;background:transparent;color:#120d0b;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c);border:1px solid #120d0b}
+.chip[aria-pressed=true]{background:#120d0b;color:#fff}
+.go{font:800 22px "Sofia Sans Condensed",sans-serif;min-height:56px;padding:0 40px;border:0;border-radius:28px;background:#120d0b;color:#fff;cursor:pointer;letter-spacing:.5px}
+.go.on{background:#fff;color:#120d0b}
+.today{margin:16px 0 0;font-weight:600}
+.prog{display:block;height:10px;background:rgba(0,0,0,.18);border-radius:5px;overflow:hidden;margin-top:8px;max-width:520px}
+.prog b{display:block;height:100%;background:#120d0b}
+.keyhint{font-size:13px;margin:10px 0 0;opacity:.85}
+section{padding:36px 0;border-bottom:1px solid var(--line)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+select,input,textarea{font:16px "Instrument Sans",sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
+input[type=color]{padding:2px;width:52px}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hero :focus-visible,#mini :focus-visible{outline-color:#fff}
+/* to-do */
+.todoadd{display:grid;grid-template-columns:minmax(0,1fr) 150px 160px auto;gap:10px;margin-bottom:10px}
+@media(max-width:700px){.todoadd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.todoadd input:first-child{grid-column:1/-1}}
+.tlist{list-style:none;margin:0;padding:0}
+.tlist li{display:grid;grid-template-columns:44px minmax(0,1fr) auto 44px;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}
+.tlist input[type=checkbox]{width:22px;height:22px;min-height:0;margin:11px;accent-color:var(--acc);cursor:pointer}
+.tlist .meta{font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tlist .meta i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.tlist .late{color:var(--acc);font-weight:600}
+.tlist .doing{color:var(--acc);font-weight:600}
+#dones li span:first-of-type{text-decoration:line-through;color:var(--mut)}
+.play{min-height:40px;padding:0 14px;border-radius:20px;border:1.5px solid var(--ink);background:none;color:var(--ink);font-weight:600;cursor:pointer;font-size:14px;white-space:nowrap}
+.play:hover{background:var(--ink);color:var(--bg)}
+#donebox{margin-top:14px}
+#donebox summary{cursor:pointer;color:var(--mut);font-weight:600;min-height:44px;display:flex;align-items:center}
+/* heatmap */
+#months,#heat{display:grid;gap:3px;grid-auto-columns:12px}
+#months{grid-auto-flow:column;font-size:13px;color:var(--mut);height:20px}
+#months span{grid-row:1;white-space:nowrap}
+#heat{grid-template-rows:repeat(7,12px);grid-auto-flow:column}
+#heat i{width:12px;height:12px;border-radius:2px;background:var(--c0)}
+.l1{background:color-mix(in srgb,var(--acc) 30%,var(--c0))!important}
+.l2{background:color-mix(in srgb,var(--acc) 55%,var(--c0))!important}
+.l3{background:color-mix(in srgb,var(--acc) 80%,var(--c0))!important}
+.l4{background:var(--acc)!important}
+#heat i.tod{outline:2px solid var(--ink);outline-offset:-1px}
+.legend{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--mut);margin-top:10px;flex-wrap:wrap}
+.legend i{width:12px;height:12px;border-radius:2px;background:var(--c0)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:24px}
+.big{font-size:clamp(44px,6vw,64px)}
+.big small{font-size:.45em}
+.fig p{margin:2px 0 0;color:var(--mut);font-size:14px}
+.fig.hot .big{color:var(--acc)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px}
+.bar{display:grid;grid-template-columns:100px minmax(0,1fr) 56px;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bar div{height:22px;background:var(--c0);border-radius:4px;overflow:hidden}
+.bar b{display:block;height:100%}
+.bar span:last-child{text-align:end;font-variant-numeric:tabular-nums}
+#days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;height:200px;align-items:end;border-bottom:2px solid var(--ink)}
+#days div{display:flex;flex-direction:column-reverse;height:100%}
+#days div b{display:block;width:100%}
+#dlab{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:6px;font-size:13px;color:var(--mut);text-align:center}
+form{display:grid;gap:12px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.btn{min-height:44px;padding:0 22px;border:0;border-radius:22px;background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;justify-self:start}
+.hint{font-size:14px;color:var(--mut);margin:0}
+#recent{list-style:none;margin:0;padding:0}
+#recent li{display:grid;grid-template-columns:12px minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#recent li>i{width:12px;height:12px;border-radius:50%}
+#recent small{color:var(--mut)}
+.x{width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer;border-radius:22px}
+.x:hover{background:var(--c0);color:var(--ink)}
+#settings{padding:28px 0 60px}
+#settings>summary{font:800 26px "Sofia Sans Condensed",sans-serif;cursor:pointer;min-height:44px}
+.cat{display:grid;grid-template-columns:minmax(0,1fr) 52px 150px 44px;gap:8px;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:22px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:1}
+/* mini floating timer (desktop app) */
+#mini{display:none}
+body.mini{background:var(--acc);overflow:hidden}
+body.mini>header,body.mini>main,body.mini #toast{display:none}
+body.mini #mini{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto auto;gap:4px 8px;align-items:center;height:100vh;padding:10px 12px;color:#120d0b;app-region:drag;-webkit-app-region:drag}
+#mini select,#mini button{app-region:no-drag;-webkit-app-region:no-drag}
+#msel{grid-column:1;background:transparent;color:#120d0b;border:2px solid #120d0b;font-weight:600;min-height:36px;padding:2px 6px}
+#mclock{grid-column:1/-1;font-size:56px;font-variant-numeric:tabular-nums}
+#mgo{min-height:36px;padding:0 18px;border:0;border-radius:18px;background:#120d0b;color:#fff;font-weight:800;cursor:pointer}
+#mgo.on{background:#fff;color:#120d0b}
+#mexp{width:36px;height:36px;border:2px solid #120d0b;border-radius:18px;background:none;color:#120d0b;cursor:pointer;font-size:16px}
+#mtodo{grid-column:1/-1;margin:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="mini" aria-label="Mini timer">
+ <select id="msel" aria-label="Activity"></select>
+ <button id="mgo">Start</button>
+ <button id="mexp" aria-label="Back to full window" title="Full window">⤢</button>
+ <div id="mclock">0:00:00</div>
+ <p id="mtodo"></p>
+</div>
+<header class="hero">
+ <div class="wrap">
+  <div class="top"><h1>Focus log</h1>
+   <div class="tools"><span id="sync" class="sync">Loading…</span>
+    <button id="minibtn" class="ghost" hidden title="Small timer that floats over your other apps">Mini timer</button></div></div>
+  <div id="clock">0:00:00</div>
+  <div id="now" class="nowlbl">Pick what you're doing, then hit start.</div>
+  <div id="chips" class="chips" role="group" aria-label="Activity"></div>
+  <button id="go" class="go">Start</button>
+  <p class="today"><span id="todayline">Today: 0 h of your 4 h goal</span><span class="prog"><b id="todaybar" style="width:0"></b></span></p>
+  <p class="keyhint" id="keyhint" hidden>Alt+Shift+F starts or stops the timer from any app.</p>
+ </div>
+</header>
+
+<main class="wrap">
+ <section>
+  <div class="row"><h2>To-do</h2><span class="hint" id="todocount"></span></div>
+  <form id="todof" class="todoadd">
+   <input id="tdtext" placeholder="What do you need to do?" aria-label="New to-do" autocomplete="off">
+   <select id="tdcat" aria-label="Activity"></select>
+   <input type="date" id="tddue" aria-label="Due date">
+   <button class="btn">Add</button>
+  </form>
+  <ul id="todos" class="tlist"></ul>
+  <p class="hint" id="tdempty">No to-dos. Add one above. Press Start on a to-do and the timer tracks it.</p>
+  <details id="donebox" hidden><summary>Done (<span id="donen">0</span>)</summary><ul id="dones" class="tlist"></ul>
+   <button class="btn" id="cleardone" type="button" style="margin-top:12px">Clear done to-dos</button></details>
+ </section>
+
+ <section>
+  <div class="row"><h2 id="heatTitle">0 hours in the last year</h2>
+   <label>Show <select id="hf"></select></label></div>
+  <div class="scroll"><div id="months"></div><div id="heat"></div></div>
+  <div class="legend">Less <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> More · a full square means you hit your daily goal</div>
+ </section>
+
+ <section><div id="figs" class="figs"></div></section>
+
+ <section class="two">
+  <div><div class="row"><h2>Hours by activity</h2>
+   <select id="range" aria-label="Range"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="365">Last year</option></select></div>
+   <div id="bars"></div></div>
+  <div><h2>Last 14 days</h2><div id="days"></div><div id="dlab"></div></div>
+ </section>
+
+ <section class="two">
+  <form id="logf">
+   <h2>Add time by hand</h2>
+   <p class="hint">Forgot the timer? Log it here, e.g. a class or a gym session.</p>
+   <div class="f2">
+    <label>Activity <select id="lcat"></select></label>
+    <label>Date <input type="date" id="ldate"></label>
+    <label>Hours <input type="number" id="lh" min="0" max="24" step="1" value="1"></label>
+    <label>Minutes <input type="number" id="lm" min="0" max="59" step="5" value="0"></label>
+   </div>
+   <label>Note <input id="lnote" placeholder="e.g. chapter 4 derivatives"></label>
+   <button class="btn">Add time</button>
+  </form>
+  <form id="sleepf">
+   <h2>Log sleep</h2>
+   <p class="hint">When did you go to bed and wake up? It's saved on the wake-up day.</p>
+   <div class="f2">
+    <label>Went to bed <input type="time" id="bed" value="23:30"></label>
+    <label>Woke up <input type="time" id="wake" value="07:30"></label>
+    <label>Wake-up day <input type="date" id="sdate"></label>
+   </div>
+   <p class="hint" id="sleepcalc">8 h of sleep</p>
+   <button class="btn">Save sleep</button>
+  </form>
+ </section>
+
+ <section>
+  <h2>Recent</h2>
+  <ul id="recent"></ul>
+  <p class="hint" id="empty">Nothing logged yet. Start the timer above or add time by hand.</p>
+ </section>
+
+ <details id="settings">
+  <summary>Activities and daily goal</summary>
+  <label style="max-width:220px;margin:14px 0">Daily goal (hours of productive time) <input type="number" id="goal" min="0.5" max="16" step="0.5"></label>
+  <p class="hint">"Productive" counts toward the grid and your goal. Sleep and distractions are tracked separately.</p>
+  <div id="cats"></div>
+  <button class="btn" id="addcat" type="button">Add activity</button>
+  <h2 style="margin-top:32px">Backup</h2>
+  <p class="hint">Everything is saved on this computer. Export a backup file to move your data to another PC, then import it there.</p>
+  <div class="tools" style="margin-top:12px">
+   <button class="btn" id="exportb" type="button">Export backup</button>
+   <label class="btn" style="display:inline-flex;align-items:center">Import backup<input type="file" id="importb" accept=".json,application/json" hidden></label>
+   <button class="btn" id="showdata" type="button" hidden>Show data folder</button>
+  </div>
+ </details>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const DEF=[
+ {id:'math',name:'Math',c:'#ff4a1c',k:'prod'},
+ {id:'ai',name:'AI',c:'#1c5bff',k:'prod'},
+ {id:'code',name:'Coding',c:'#00a37a',k:'prod'},
+ {id:'class',name:'Class',c:'#ffb000',k:'prod'},
+ {id:'gym',name:'Gym',c:'#8a5cff',k:'prod'},
+ {id:'read',name:'Reading',c:'#00b5d8',k:'prod'},
+ {id:'sleep',name:'Sleep',c:'#5b6575',k:'sleep'},
+ {id:'phone',name:'Phone',c:'#e0007a',k:'dist'}];
+const KINDS={prod:'Productive',sleep:'Sleep',dist:'Distraction'};
+const LK='focuslog-v1';
+let S={cfg:{cats:DEF,goal:4,running:null,sel:'math'},days:{},todos:{}};
+const FA=window.focusApp; /* set by the Windows app; missing when opened in a normal browser */
+let mini=!!FA?.isMini,lastHourNote=0;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pk=k=>{const[y,m,d]=k.split('-');return new Date(+y,m-1,+d)};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const fh=m=>{const h=m/60;return(h>=10?h.toFixed(0):h.toFixed(1)).replace(/\.0$/,'')};
+const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const cat=id=>S.cfg.cats.find(c=>c.id===id)||{id,name:'Other',c:'#999',k:'prod'};
+const day=k=>S.days[k]||{date:k,e:[]};
+const isIn=(e,f)=>f==='prod'?cat(e.cat).k==='prod':e.cat===f;
+const sum=(k,f)=>day(k).e.reduce((a,e)=>a+(isIn(e,f)?e.min:0),0);
+const sumKind=(k,kind)=>day(k).e.reduce((a,e)=>a+(cat(e.cat).k===kind?e.min:0),0);
+const shortDate=k=>pk(k).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2400)}
+function notify(t){FA?.notify(t)}
+function setSync(t){$('sync').textContent=t}
+function loadLocal(){
+ try{const j=FA?FA.load():JSON.parse(localStorage.getItem(LK));if(j&&j.cfg)S={days:{},todos:{},...j}}catch{}
+}
+function saveLocal(){try{if(FA)FA.save(S);else localStorage.setItem(LK,JSON.stringify(S))}catch{}}
+function put(){saveLocal()}
+function del(){saveLocal()}
+const saveCfg=()=>put('cfg',{...S.cfg,type:'cfg'});
+const saveDay=k=>put('day-'+k,S.days[k]);
+const saveTodo=t=>put('todo-'+t.id,{...t,type:'todo'});
+
+function addEntry(k,catId,min,note,start){
+ if(min<1)return toast('Less than a minute, not saved');
+ const before=sum(key(today()),'prod');
+ const d=S.days[k]||(S.days[k]={date:k,e:[]});
+ d.e=[...d.e,{id:uidGen(),cat:catId,min:Math.round(min),note:note||'',at:start||Date.now()}];
+ saveDay(k);render();
+ toast(`Logged ${fh(min)} h of ${cat(catId).name}`);
+ const after=sum(key(today()),'prod'),g=S.cfg.goal*60;
+ if(before<g&&after>=g)notify(`Goal hit! ${fh(after)} h of productive time today.`);
+}
+function delEntry(k,id){const d=S.days[k];if(!d)return;d.e=d.e.filter(e=>e.id!==id);saveDay(k);render()}
+
+/* timer */
+function stop(){const r=S.cfg.running;if(!r)return;S.cfg.running=null;addEntry(key(new Date(r.start)),r.cat,(Date.now()-r.start)/60000,r.note||'',r.start)}
+function startStop(){
+ if(S.cfg.running)stop();else S.cfg.running={cat:S.cfg.sel||S.cfg.cats[0].id,start:Date.now()};
+ lastHourNote=0;saveCfg();renderTimer();
+}
+function switchTo(c,note){
+ const r=S.cfg.running;
+ if(r&&(r.cat!==c||note!==undefined)){stop();S.cfg.running={cat:c,start:Date.now(),...(note?{note}:{})};lastHourNote=0}
+ else if(!r&&note!==undefined){S.cfg.running={cat:c,start:Date.now(),note};lastHourNote=0}
+ S.cfg.sel=c;saveCfg();renderTimer();
+}
+const clockText=()=>{const r=S.cfg.running;if(!r)return'0:00:00';const s=Math.max(0,Math.floor((Date.now()-r.start)/1000));return`${Math.floor(s/3600)}:${pad(Math.floor(s/60)%60)}:${pad(s%60)}`};
+function tick(){
+ const r=S.cfg.running,t=clockText();
+ $('clock').textContent=t;$('mclock').textContent=t;
+ document.title=r?`${t.slice(0,-3)} ${cat(r.cat).name} · Focus log`:'Focus log';
+ if(r){const h=Math.floor((Date.now()-r.start)/3600000);if(h>=1&&h>lastHourNote){if(lastHourNote)notify(`${h} h of ${cat(r.cat).name}. Nice! Take a 5-minute break, but not on your phone.`);lastHourNote=h}}
+ if(new Date().getSeconds()===0)updateTray();
+}
+function renderTimer(){
+ const r=S.cfg.running,sel=r?r.cat:S.cfg.sel;
+ $('chips').innerHTML=S.cfg.cats.map(c=>`<button class="chip" data-c="${esc(c.id)}" aria-pressed="${c.id===sel}" style="--c:${esc(c.c)}"><i></i>${esc(c.name)}</button>`).join('');
+ $('msel').innerHTML=S.cfg.cats.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}</option>`).join('');
+ for(const b of[$('go'),$('mgo')]){b.textContent=r?'Stop':'Start';b.classList.toggle('on',!!r)}
+ $('now').textContent=r?`Doing ${cat(r.cat).name}${r.note?': '+r.note:''} since ${new Date(r.start).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}. Stay off your phone!`:`Ready: ${cat(sel).name}. Hit start when you begin.`;
+ const nx=openTodos()[0];
+ $('mtodo').textContent=r?.note?`Now: ${r.note}`:nx?`Next: ${nx.text}`:'No to-dos left';
+ tick();updateTray();
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)switchTo(b.dataset.c)});
+$('go').addEventListener('click',startStop);
+$('mgo').addEventListener('click',startStop);
+$('msel').addEventListener('change',e=>switchTo(e.target.value));
+setInterval(tick,1000);
+
+/* to-dos */
+const openTodos=()=>Object.values(S.todos).filter(t=>!t.done).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.at-b.at);
+function renderTodos(){
+ const open=openTodos(),done=Object.values(S.todos).filter(t=>t.done).sort((a,b)=>b.doneAt-a.doneAt),tk=key(today()),r=S.cfg.running;
+ const li=t=>{const c=cat(t.cat),late=!t.done&&t.due&&t.due<tk,doing=r&&r.note===t.text&&r.cat===t.cat;
+  return`<li><input type="checkbox" data-id="${esc(t.id)}" aria-label="Done: ${esc(t.text)}"${t.done?' checked':''}><span>${esc(t.text)}<span class="meta">${t.cat?`<span><i style="background:${esc(c.c)}"></i>${esc(c.name)}</span>`:''}${t.due?`<span class="${late?'late':''}">${late?'Overdue · ':t.due===tk?'Today · ':'Due '}${shortDate(t.due)}</span>`:''}${doing?'<span class="doing">Timing now</span>':''}</span></span>${t.done||!t.cat?'<span></span>':`<button class="play" data-id="${esc(t.id)}">${doing?'Stop':'Start'}</button>`}<button class="x" data-id="${esc(t.id)}" aria-label="Delete to-do">×</button></li>`};
+ $('todos').innerHTML=open.map(li).join('');$('dones').innerHTML=done.map(li).join('');
+ $('tdempty').hidden=open.length>0;$('donebox').hidden=!done.length;$('donen').textContent=done.length;
+ const doneToday=done.filter(t=>t.doneAt&&key(new Date(t.doneAt))===tk).length;
+ $('todocount').textContent=`${open.length} open · ${doneToday} done today`;
+}
+$('todof').addEventListener('submit',e=>{
+ e.preventDefault();const text=$('tdtext').value.trim();if(!text)return $('tdtext').focus();
+ const t={id:uidGen(),text:text.slice(0,200),cat:$('tdcat').value,due:$('tddue').value||'',done:false,at:Date.now()};
+ S.todos[t.id]=t;saveTodo(t);$('tdtext').value='';render();
+});
+function todoClick(e){
+ const el=e.target.closest('[data-id]');if(!el)return;const t=S.todos[el.dataset.id];if(!t)return;
+ if(el.type==='checkbox'){
+  const u={...t,done:el.checked,doneAt:el.checked?Date.now():0};S.todos[t.id]=u;
+  if(u.done&&S.cfg.running?.note===t.text){stop();saveCfg()}
+  saveTodo(u);render();if(u.done)toast('Nice, one down!');
+ }else if(el.classList.contains('play')){
+  const r=S.cfg.running;
+  if(r&&r.note===t.text&&r.cat===t.cat){startStop();return}
+  switchTo(t.cat,t.text);render();
+ }else if(el.classList.contains('x')){delete S.todos[t.id];del('todo-'+t.id);render()}
+}
+$('todos').addEventListener('click',todoClick);$('dones').addEventListener('click',todoClick);
+$('cleardone').addEventListener('click',()=>{for(const t of Object.values(S.todos))if(t.done){delete S.todos[t.id];del('todo-'+t.id)}render()});
+
+/* heatmap */
+function renderHeat(){
+ const f=$('hf').value||'prod',end=today(),start=addD(end,-end.getDay()-52*7),goal=S.cfg.goal*60;
+ let cells='',months='',total=0,col=1,lastM=-1;
+ for(let d=new Date(start);d<=end;d=addD(d,1)){
+  const k=key(d),m=sum(k,f);total+=m;
+  if(d.getDay()===0){if(d.getMonth()!==lastM&&d.getDate()<=7){months+=`<span style="grid-column:${col}">${d.toLocaleDateString([],{month:'short'})}</span>`;lastM=d.getMonth()}col++}
+  const g=f==='prod'?goal:Math.max(60,goal/3),lv=!m?0:m>=g?4:m>=g*.6?3:m>=g*.3?2:1;
+  cells+=`<i class="${lv?'l'+lv:''}${k===key(end)?' tod':''}" title="${shortDate(k)}: ${fh(m)} h"></i>`;
+ }
+ $('heat').innerHTML=cells;$('months').innerHTML=months;
+ $('heatTitle').textContent=`${fh(total)} hours of ${f==='prod'?'productive time':cat(f).name} in the last year`;
+}
+
+/* stats */
+function renderStats(){
+ const t=today(),tk=key(t),goal=S.cfg.goal;
+ const prodT=sum(tk,'prod');
+ let streak=0;for(let d=prodT>=goal*60?t:addD(t,-1);sum(key(d),'prod')>=goal*60;d=addD(d,-1))streak++;
+ let wk=0,ph=0,sl=0,sn=0,best=0;
+ for(let i=0;i<7;i++){const k=key(addD(t,-i));wk+=sum(k,'prod');ph+=sumKind(k,'dist');const s=sumKind(k,'sleep');if(s){sl+=s;sn++}}
+ for(const k in S.days)best=Math.max(best,sum(k,'prod'));
+ const doneWk=Object.values(S.todos).filter(x=>x.done&&x.doneAt>addD(t,-6).getTime()).length;
+ const figs=[
+  ['Today',fh(prodT),'h',`of your ${goal} h goal`,prodT>=goal*60],
+  ['Goal streak',streak,streak===1?'day':'days','in a row at goal',streak>=3],
+  ['This week',fh(wk),'h','productive, last 7 days'],
+  ['To-dos done',doneWk,'','in the last 7 days'],
+  ['Avg sleep',sn?fh(sl/sn):'–',sn?'h':'',sn?`over ${sn} night${sn>1?'s':''} this week`:'no sleep logged this week',sn&&sl/sn<420],
+  ['Phone',fh(ph),'h','distraction, last 7 days',ph>wk],
+  ['Best day',fh(best),'h','most productive day ever']];
+ $('figs').innerHTML=figs.map(([n,v,u,p,hot])=>`<div class="fig${hot?' hot':''}"><div class="big">${v}<small> ${u}</small></div><p><b>${n}</b> · ${p}</p></div>`).join('');
+ $('todayline').textContent=`Today: ${fh(prodT)} h of your ${goal} h goal`+(sumKind(tk,'dist')?` · ${fh(sumKind(tk,'dist'))} h on phone`:'');
+ $('todaybar').style.width=Math.min(100,prodT/(goal*60)*100)+'%';
+
+ const n=+$('range').value,tot={};
+ for(let i=0;i<n;i++)for(const e of day(key(addD(t,-i))).e)tot[e.cat]=(tot[e.cat]||0)+e.min;
+ const rows=Object.entries(tot).sort((a,b)=>b[1]-a[1]),mx=rows[0]?.[1]||1;
+ $('bars').innerHTML=rows.length?rows.map(([c,m])=>`<div class="bar"><span>${esc(cat(c).name)}</span><div><b style="width:${m/mx*100}%;background:${esc(cat(c).c)}"></b></div><span>${fh(m)} h</span></div>`).join(''):'<p class="hint">No time logged in this range yet.</p>';
+
+ let cols='',labs='',mxd=60;
+ const ks=[...Array(14)].map((_,i)=>key(addD(t,i-13)));
+ for(const k of ks)mxd=Math.max(mxd,day(k).e.filter(e=>cat(e.cat).k!=='sleep').reduce((a,e)=>a+e.min,0));
+ for(const k of ks){
+  const by={};for(const e of day(k).e)if(cat(e.cat).k!=='sleep')by[e.cat]=(by[e.cat]||0)+e.min;
+  cols+=`<div title="${esc(k)}">${Object.entries(by).map(([c,m])=>`<b style="height:${m/mxd*100}%;background:${esc(cat(c).c)}" title="${esc(cat(c).name)} ${fh(m)} h"></b>`).join('')}</div>`;
+  labs+=`<span>${pk(k).getDate()}</span>`;
+ }
+ $('days').innerHTML=cols;$('dlab').innerHTML=labs;
+}
+
+function allEntries(){const a=[];for(const k in S.days)for(const e of S.days[k].e)a.push({...e,k});return a.sort((x,y)=>y.at-x.at)}
+function renderRecent(){
+ const a=allEntries();
+ $('empty').hidden=a.length>0;
+ $('recent').innerHTML=a.slice(0,15).map(e=>`<li><i style="background:${esc(cat(e.cat).c)}"></i><span><b>${esc(cat(e.cat).name)}</b>${e.note?' · '+esc(e.note):''}<br><small>${shortDate(e.k)}</small></span><span>${fh(e.min)} h</span><button class="x" data-k="${esc(e.k)}" data-id="${esc(e.id)}" aria-label="Delete entry">×</button></li>`).join('');
+}
+$('recent').addEventListener('click',e=>{const b=e.target.closest('.x');if(b)delEntry(b.dataset.k,b.dataset.id)});
+
+function renderSelects(){
+ const opts=S.cfg.cats.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+ const hv=$('hf').value,lv=$('lcat').value,tv=$('tdcat').value;
+ $('hf').innerHTML='<option value="prod">All productive time</option>'+opts;$('lcat').innerHTML=opts;
+ $('tdcat').innerHTML='<option value="">No activity</option>'+S.cfg.cats.filter(c=>c.k==='prod').map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+ if(hv)$('hf').value=hv;if(!$('hf').value)$('hf').value='prod';
+ if(lv)$('lcat').value=lv;
+ $('tdcat').value=tv||S.cfg.cats.find(c=>c.k==='prod')?.id||'';
+}
+function renderCats(){
+ if($('cats').contains(document.activeElement))return;
+ $('goal').value=S.cfg.goal;
+ $('cats').innerHTML=S.cfg.cats.map((c,i)=>`<div class="cat" data-i="${i}"><input aria-label="Name" data-f="name" value="${esc(c.name)}"><input type="color" aria-label="Colour" data-f="c" value="${esc(c.c)}"><select aria-label="Counts as" data-f="k">${Object.entries(KINDS).map(([v,n])=>`<option value="${v}"${c.k===v?' selected':''}>${n}</option>`).join('')}</select><button class="x" type="button" aria-label="Remove ${esc(c.name)}">×</button></div>`).join('');
+}
+$('cats').addEventListener('change',e=>{
+ const r=e.target.closest('.cat'),f=e.target.dataset.f;if(!r||!f)return;
+ S.cfg.cats=S.cfg.cats.map((c,i)=>i==r.dataset.i?{...c,[f]:e.target.value.trim()||c[f]}:c);
+ saveCfg();renderAll(true);
+});
+$('cats').addEventListener('click',e=>{
+ const b=e.target.closest('.x');if(!b)return;
+ if(S.cfg.cats.length<2)return toast('Keep at least one activity');
+ const i=+b.closest('.cat').dataset.i,gone=S.cfg.cats[i];
+ if(S.cfg.running?.cat===gone.id)return toast('Stop the timer first');
+ S.cfg.cats=S.cfg.cats.filter((_,j)=>j!==i);if(S.cfg.sel===gone.id)S.cfg.sel=S.cfg.cats[0].id;
+ saveCfg();document.activeElement.blur();renderAll();toast(`Removed ${gone.name}. Its past entries show as Other.`);
+});
+$('addcat').addEventListener('click',()=>{S.cfg.cats=[...S.cfg.cats,{id:uidGen(),name:'New activity',c:'#ff4a1c',k:'prod'}];saveCfg();renderAll()});
+$('goal').addEventListener('change',e=>{const v=+e.target.value;if(v>0){S.cfg.goal=v;saveCfg();renderAll()}});
+
+$('logf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const min=(+$('lh').value||0)*60+(+$('lm').value||0);
+ if(!$('ldate').value)return toast('Pick a date');
+ addEntry($('ldate').value,$('lcat').value,min,$('lnote').value.trim(),pk($('ldate').value).getTime()+43200000);
+ $('lnote').value='';
+});
+function sleepMin(){const[a,b]=[$('bed').value,$('wake').value].map(t=>{const[h,m]=t.split(':');return h*60+ +m});return isNaN(a)||isNaN(b)?0:((b-a)+1440)%1440}
+const showSleep=()=>$('sleepcalc').textContent=`${fh(sleepMin())} h of sleep`;
+$('bed').addEventListener('input',showSleep);$('wake').addEventListener('input',showSleep);
+$('sleepf').addEventListener('submit',e=>{
+ e.preventDefault();
+ const sc=S.cfg.cats.find(c=>c.k==='sleep');if(!sc)return toast('Add an activity that counts as Sleep first');
+ if(!$('sdate').value)return toast('Pick a date');
+ addEntry($('sdate').value,sc.id,sleepMin(),`${$('bed').value} → ${$('wake').value}`,pk($('sdate').value).getTime()+3600000);
+});
+$('hf').addEventListener('change',renderHeat);$('range').addEventListener('change',renderStats);
+
+function renderAll(keepCats){renderSelects();renderTodos();renderTimer();renderHeat();renderStats();renderRecent();if(!keepCats)renderCats()}
+const render=()=>renderAll();
+
+/* Windows app: tray, mini timer, shortcut, backup */
+function updateTray(){
+ if(!FA)return;
+ const r=S.cfg.running,sel=r?r.cat:S.cfg.sel;
+ FA.tray({label:r?`Stop ${cat(r.cat).name} (${clockText().slice(0,-3)})`:`Start ${cat(sel).name}`,
+  tooltip:r?`Focus log · ${cat(r.cat).name} ${clockText().slice(0,-3)}`:`Focus log · today ${fh(sum(key(today()),'prod'))} h`,
+  cats:S.cfg.cats.map(c=>({id:c.id,name:c.name})),sel});
+}
+function toggleMini(){saveLocal();FA?.toggleMini()}
+$('minibtn').addEventListener('click',toggleMini);$('mexp').addEventListener('click',toggleMini);
+$('exportb').addEventListener('click',()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+ a.download=`focus-log-backup-${key(new Date())}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+});
+$('importb').addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(!j.cfg||!j.days)throw 0;S={todos:{},...j};saveLocal();render();toast('Backup imported')}
+ catch{toast('That file is not a Focus log backup')}
+ e.target.value='';
+});
+if(FA){
+ $('showdata').hidden=false;$('showdata').addEventListener('click',()=>FA.showData());
+ $('minibtn').hidden=false;$('keyhint').hidden=false;
+ document.body.classList.toggle('mini',mini);
+ FA.onCmd(c=>{if(c==='toggle')startStop();else if(c.startsWith('switch:'))switchTo(c.slice(7))});
+}
+
+$('ldate').value=$('sdate').value=key(new Date());
+showSleep();
+loadLocal();render();
+setSync(FA?'Saved on this computer':'Saved in this browser');
+}
+</script>
+</body>
+</html>
